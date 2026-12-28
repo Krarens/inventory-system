@@ -1,0 +1,4 @@
+# Security: block script execution inside the uploads folder
+<FilesMatch "\.(php|phtml|php\d?|pht|cgi|pl)$">
+    Require all denied
+</FilesMatch>
