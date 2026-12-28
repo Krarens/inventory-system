@@ -1,0 +1,27 @@
+# Inventory System - URL routing & security (Apache mod_rewrite)
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /inventory-system/
+
+    # 1) Block direct access to internal folders (hide real file paths)
+    RewriteRule ^(auth|pages|config|includes)/ - [F,L]
+
+    # 2) Clean, friendly URLs
+    RewriteRule ^login/?$              auth/login.php            [END,QSA]
+    RewriteRule ^logout/?$             auth/logout.php           [END,QSA]
+    RewriteRule ^first-login/?$        auth/first_login.php      [END,QSA]
+    RewriteRule ^change-password/?$    auth/change_password.php  [END,QSA]
+    RewriteRule ^forgot-password/?$    auth/forgot_password.php  [END,QSA]
+    RewriteRule ^reset-password/?$     auth/reset_password.php   [END,QSA]
+    RewriteRule ^dashboard/?$          pages/dashboard.php       [END,QSA]
+    RewriteRule ^profile/?$            pages/profile.php         [END,QSA]
+    RewriteRule ^users/?$              pages/users.php           [END,QSA]
+    RewriteRule ^categories/?$         pages/categories.php      [END,QSA]
+    RewriteRule ^units/?$              pages/units.php           [END,QSA]
+    RewriteRule ^locations/?$          pages/locations.php       [END,QSA]
+    RewriteRule ^suppliers/?$          pages/suppliers.php       [END,QSA]
+    RewriteRule ^customers/?$          pages/customers.php       [END,QSA]
+    RewriteRule ^items/?$              pages/items.php           [END,QSA]
+</IfModule>
