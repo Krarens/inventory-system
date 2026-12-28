@@ -1,0 +1,11 @@
+# OS / editor junk
+Thumbs.db
+.DS_Store
+*.log
+
+# Uploaded profile pictures (keep the folder itself)
+uploads/avatars/*
+!uploads/avatars/.gitkeep
+
+# Local Bootstrap vendor copy (Bootstrap is loaded via CDN in the app)
+assets/vendor/
