@@ -24,4 +24,6 @@ Options -Indexes
     RewriteRule ^suppliers/?$          pages/suppliers.php       [END,QSA]
     RewriteRule ^customers/?$          pages/customers.php       [END,QSA]
     RewriteRule ^items/?$              pages/items.php           [END,QSA]
+    RewriteRule ^settings/?$           pages/settings.php        [END,QSA]
+    RewriteRule ^activity-log/?$       pages/activity_log.php    [END,QSA]
 </IfModule>

@@ -35,7 +35,7 @@ foreach ($users as $u) {
         'role'            => $u['role'],
         'online'          => $isOnline,
         'profile_picture' => $u['profile_picture'],
-        'last_login'      => $u['last_login'] ? date('M j, Y g:i:s A', strtotime($u['last_login'])) : null,
+        'last_login'      => $u['last_login'] ? date('M j, g:i:s A', strtotime($u['last_login'])) : null,
     ];
 }
 
