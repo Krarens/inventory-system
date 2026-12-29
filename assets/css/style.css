@@ -282,6 +282,38 @@ body {
     border: 1px dashed #d6e2f5;
 }
 
+/* Dashboard "Inventory Overview" tiles are real links */
+.module-tile-link {
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.module-tile-link:hover,
+.module-tile-link:focus-visible {
+    background: #eef4fd;
+    border-color: #0d6efd;
+    border-style: solid;
+    transform: translateY(-2px);
+    outline: none;
+}
+
+.module-arrow {
+    color: var(--bs-secondary-color);
+    font-size: 1.4rem;
+    line-height: 1;
+    transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.module-tile-link:hover .module-arrow,
+.module-tile-link:focus-visible .module-arrow {
+    color: #0d6efd;
+    transform: translateX(3px);
+}
+
+[data-bs-theme="dark"] .module-tile-link:hover,
+[data-bs-theme="dark"] .module-tile-link:focus-visible {
+    background: #252b32;
+}
+
 /* ============================================================
    Navbar stays on top of the screen while scrolling
    ============================================================ */
@@ -409,132 +441,4 @@ body {
     .signed-in-label {
         font-size: 0.62rem;
     }
-}
-
-/* ============================================================
-   Activity Log page
-   ============================================================ */
-.log-item {
-    cursor: pointer;
-}
-
-.log-module {
-    background: rgba(108, 117, 125, 0.16);
-    color: #495057;
-    font-weight: 600;
-}
-
-[data-bs-theme="dark"] .log-module {
-    background: rgba(173, 181, 189, 0.18);
-    color: #ced4da;
-}
-
-/* Before → after values inside the log detail modal */
-.log-changes th {
-    font-size: .75rem;
-    text-transform: uppercase;
-    letter-spacing: .03em;
-    color: var(--bs-secondary-color);
-    white-space: nowrap;
-}
-
-.log-changes td {
-    word-break: break-word;
-}
-
-.log-before,
-.log-after {
-    display: inline-block;
-    padding: .1rem .4rem;
-    border-radius: .35rem;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: .78rem;
-}
-
-.log-before {
-    background: rgba(220, 53, 69, 0.14);
-    color: #b02a37;
-    text-decoration: line-through;
-}
-
-.log-after {
-    background: rgba(25, 135, 84, 0.16);
-    color: #146c43;
-}
-
-[data-bs-theme="dark"] .log-before {
-    background: rgba(220, 53, 69, 0.22);
-    color: #f1aeb5;
-}
-
-[data-bs-theme="dark"] .log-after {
-    background: rgba(25, 135, 84, 0.25);
-    color: #a3e4bd;
-}
-
-.log-change-count {
-    background: rgba(13, 110, 253, 0.14);
-    color: #0a58ca;
-    font-weight: 600;
-}
-
-[data-bs-theme="dark"] .log-change-count {
-    background: rgba(13, 110, 253, 0.25);
-    color: #9ec5fe;
-}
-
-/* ============================================================
-   Dark mode (toggled via data-bs-theme="dark" on <html>)
-   ============================================================ */
-[data-bs-theme="dark"] body,
-[data-bs-theme="dark"] body.bg-light {
-    background-color: #14171a !important;
-}
-
-[data-bs-theme="dark"] .bg-light {
-    background-color: var(--bs-body-bg) !important;
-}
-
-[data-bs-theme="dark"] .bg-white,
-[data-bs-theme="dark"] .card-header.bg-white {
-    background-color: var(--bs-card-bg) !important;
-}
-
-[data-bs-theme="dark"] .table-light {
-    --bs-table-bg: #1f2429;
-    --bs-table-color: #dee2e6;
-}
-
-[data-bs-theme="dark"] .user-item {
-    background: #1f2429;
-    border-color: #2c333a;
-}
-
-[data-bs-theme="dark"] .user-item:hover {
-    background: #252b32;
-}
-
-[data-bs-theme="dark"] .user-card {
-    background: #1f2429;
-    border-color: #2c333a !important;
-}
-
-[data-bs-theme="dark"] .user-card:hover {
-    background: #252b32;
-}
-
-[data-bs-theme="dark"] .module-tile {
-    background: #1f2429;
-    border-color: #37414d;
-}
-
-[data-bs-theme="dark"] .user-avatar,
-[data-bs-theme="dark"] .profile-avatar {
-    background: rgba(13, 110, 253, 0.25);
-    color: #8bb9fe;
-}
-
-[data-bs-theme="dark"] .profile-avatar {
-    border-color: #1f2429;
-    box-shadow: 0 0 0 2px #37414d;
 }
