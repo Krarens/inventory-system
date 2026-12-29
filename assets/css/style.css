@@ -371,6 +371,26 @@ body {
     }
 }
 
+/* Mobile hamburger menu: grouped sections (label + divider line) */
+#mainNav .nav-section {
+    margin-top: 0.45rem;
+    padding: 0.6rem 0.75rem 0.15rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.62);
+    pointer-events: none;
+    user-select: none;
+}
+
+#mainNav .nav-section:first-child {
+    margin-top: 0;
+    padding-top: 0.2rem;
+    border-top: 0;
+}
+
 /* Very small phones: hide the role chip inside the pill to save space */
 @media (max-width: 420px) {
     .nav-role-badge {
