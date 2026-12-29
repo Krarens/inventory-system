@@ -51,6 +51,189 @@ function avatar(?string $picture, string $name, string $class = 'user-avatar'): 
     return '<span class="' . e($class) . '">' . e(strtoupper(substr((string) $name, 0, 1))) . '</span>';
 }
 
+/** Build a ZIP archive from ['path' => 'contents'] (stored entries, no ZipArchive needed). */
+function zip_build(array $files): string
+{
+    $data = '';
+    $central = '';
+    $count = 0;
+
+    foreach ($files as $name => $content) {
+        $crc = crc32($content);
+        $len = strlen($content);
+        $offset = strlen($data);
+
+        $data .= "PK\x03\x04"
+            . pack('v', 20) . pack('v', 0) . pack('v', 0) . pack('v', 0) . pack('v', 0)
+            . pack('V', $crc) . pack('V', $len) . pack('V', $len)
+            . pack('v', strlen($name)) . pack('v', 0) . $name . $content;
+
+        $central .= "PK\x01\x02"
+            . pack('v', 20) . pack('v', 20) . pack('v', 0) . pack('v', 0) . pack('v', 0) . pack('v', 0)
+            . pack('V', $crc) . pack('V', $len) . pack('V', $len)
+            . pack('v', strlen($name)) . pack('v', 0) . pack('v', 0) . pack('v', 0) . pack('v', 0)
+            . pack('V', 0) . pack('V', $offset) . $name;
+
+        $count++;
+    }
+
+    return $data . $central
+        . "PK\x05\x06" . pack('v', 0) . pack('v', 0) . pack('v', $count) . pack('v', $count)
+        . pack('V', strlen($central)) . pack('V', strlen($data)) . pack('v', 0);
+}
+
+/** Excel column letter for a zero-based index (0 => A, 26 => AA). */
+function xlsx_col(int $index): string
+{
+    $letters = '';
+    $index++;
+    while ($index > 0) {
+        $mod = ($index - 1) % 26;
+        $letters = chr(65 + $mod) . $letters;
+        $index = intdiv($index - 1, 26);
+    }
+    return $letters;
+}
+
+/**
+ * Build a styled .xlsx workbook (bold blue header, borders, auto column widths,
+ * frozen header row + auto-filter) from a 2D array. $rows[0] is the header row.
+ */
+function xlsx_build(array $rows, string $sheetName = 'Sheet1'): string
+{
+    $esc = static function ($value): string {
+        $value = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', (string) $value);
+        return htmlspecialchars($value, ENT_QUOTES | ENT_XML1, 'UTF-8');
+    };
+
+    $rows = $rows ?: [['']];
+    $colCount = 1;
+    foreach ($rows as $row) {
+        $colCount = max($colCount, count($row));
+    }
+
+    // Column widths: wide enough for the content, capped for readability
+    $widths = array_fill(0, $colCount, 10);
+    foreach ($rows as $row) {
+        foreach (array_values($row) as $i => $value) {
+            $widths[$i] = min(60, max($widths[$i], mb_strlen((string) $value) + 2));
+        }
+    }
+
+    $colsXml = '';
+    foreach ($widths as $i => $w) {
+        $colsXml .= '<col min="' . ($i + 1) . '" max="' . ($i + 1) . '" width="' . $w . '" customWidth="1"/>';
+    }
+
+    $rowsXml = '';
+    foreach ($rows as $r => $row) {
+        $rowNum  = $r + 1;
+        $styleId = $r === 0 ? 1 : 2; // 1 = header, 2 = body
+        $cells   = '';
+        foreach (array_values($row) as $c => $value) {
+            $cells .= '<c r="' . xlsx_col($c) . $rowNum . '" t="inlineStr" s="' . $styleId . '">'
+                    . '<is><t xml:space="preserve">' . $esc($value) . '</t></is></c>';
+        }
+        $height = $r === 0 ? ' ht="20" customHeight="1"' : '';
+        $rowsXml .= '<row r="' . $rowNum . '"' . $height . '>' . $cells . '</row>';
+    }
+
+    $lastCol  = xlsx_col($colCount - 1);
+    $lastRow  = count($rows);
+    $safeName = substr(preg_replace('/[\\\\\\/?*\[\]:]/', '', $sheetName), 0, 31) ?: 'Sheet1';
+
+    $sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        . '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        . '<dimension ref="A1:' . $lastCol . $lastRow . '"/>'
+        . '<sheetViews><sheetView workbookViewId="0">'
+        . '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>'
+        . '</sheetView></sheetViews>'
+        . '<sheetFormatPr defaultRowHeight="15"/>'
+        . '<cols>' . $colsXml . '</cols>'
+        . '<sheetData>' . $rowsXml . '</sheetData>'
+        . '<autoFilter ref="A1:' . $lastCol . '1"/>'
+        . '</worksheet>';
+
+    $styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        . '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        . '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font>'
+        . '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts>'
+        . '<fills count="3"><fill><patternFill patternType="none"/></fill>'
+        . '<fill><patternFill patternType="gray125"/></fill>'
+        . '<fill><patternFill patternType="solid"><fgColor rgb="FF0D6EFD"/><bgColor indexed="64"/></patternFill></fill></fills>'
+        . '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>'
+        . '<border><left style="thin"><color rgb="FFD0D7DE"/></left><right style="thin"><color rgb="FFD0D7DE"/></right>'
+        . '<top style="thin"><color rgb="FFD0D7DE"/></top><bottom style="thin"><color rgb="FFD0D7DE"/></bottom>'
+        . '<diagonal/></border></borders>'
+        . '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+        . '<cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+        . '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">'
+        . '<alignment vertical="center" wrapText="1"/></xf>'
+        . '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1">'
+        . '<alignment vertical="top" wrapText="1"/></xf></cellXfs>'
+        . '</styleSheet>';
+
+    $workbook = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        . '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+        . ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+        . '<sheets><sheet name="' . $esc($safeName) . '" sheetId="1" r:id="rId1"/></sheets></workbook>';
+
+    $workbookRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+        . '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+        . '</Relationships>';
+
+    $rootRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+        . '</Relationships>';
+
+    $contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        . '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        . '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+        . '<Default Extension="xml" ContentType="application/xml"/>'
+        . '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+        . '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+        . '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+        . '</Types>';
+
+    return zip_build([
+        '[Content_Types].xml'        => $contentTypes,
+        '_rels/.rels'                => $rootRels,
+        'xl/workbook.xml'            => $workbook,
+        'xl/_rels/workbook.xml.rels' => $workbookRels,
+        'xl/styles.xml'              => $styles,
+        'xl/worksheets/sheet1.xml'   => $sheet,
+    ]);
+}
+
+/**
+ * Make sure a column exists on an already-installed database.
+ * Older databases get the column added on first use (no manual ALTER needed).
+ */
+function ensure_column(string $table, string $column, string $definition): void
+{
+    global $pdo;
+
+    static $done = [];
+    $key = $table . '.' . $column;
+    if (isset($done[$key])) {
+        return;
+    }
+    $done[$key] = true;
+
+    try {
+        $pdo->query('SELECT `' . $column . '` FROM `' . $table . '` LIMIT 1');
+    } catch (Throwable $e) {
+        try {
+            $pdo->exec('ALTER TABLE `' . $table . '` ADD COLUMN `' . $column . '` ' . $definition);
+        } catch (Throwable $e2) {
+            // Column could not be added -> callers degrade gracefully
+        }
+    }
+}
+
 /** Get a system setting value (cached per request). */
 function setting(string $key, ?string $default = null): ?string
 {
