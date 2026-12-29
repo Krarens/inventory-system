@@ -43,7 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $reset) {
     } else {
         $pdo->beginTransaction();
         try {
-            $pdo->prepare('UPDATE users SET password = ? WHERE user_id = ?')
+            $pdo->prepare('UPDATE users SET password = ?, temp_password = NULL WHERE user_id = ?')
                 ->execute([password_hash($new, PASSWORD_BCRYPT), $reset['user_id']]);
 
             $pdo->prepare('UPDATE password_resets SET used = 1 WHERE reset_id = ?')

@@ -37,7 +37,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($new === $current) {
         $error = 'The new password must be different from your current password.';
     } else {
-        $pdo->prepare('UPDATE users SET password = ?, must_change_password = 0 WHERE user_id = ?')
+        // The user now knows their own password -> drop the stored temporary one
+        $pdo->prepare('UPDATE users SET password = ?, must_change_password = 0, temp_password = NULL WHERE user_id = ?')
             ->execute([password_hash($new, PASSWORD_BCRYPT), $userId]);
 
         unset($_SESSION['must_change_password']);
