@@ -55,6 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $reset) {
             throw $ex;
         }
 
+        log_activity('UPDATE', 'AUTH', 'Password reset via reset link');
         flash_set('success', 'Your password has been reset successfully! You can now log in with your new password.');
         redirect(url(''));
     }
@@ -101,4 +102,4 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 </div>
 
-<?php require_once __DIR__ . '/../includes/footer.php'; ?>
+<?php require_once __DIR__ . '/../includes/footer.php';
