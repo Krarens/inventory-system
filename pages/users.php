@@ -12,6 +12,9 @@ $newAccount = null;
 $userIdSelf = (int) $_SESSION['user_id'];
 $allowRoles = ['manager', 'staff', 'viewer'];
 
+// Older databases: add the "temporary password" column on first use
+ensure_column('users', 'temp_password', 'VARCHAR(100) NULL AFTER password');
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
 
@@ -38,6 +41,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'INSERT INTO users (username, email, password, role, is_active, must_change_password)
                      VALUES (?, NULL, ?, ?, 0, 1)'
                 )->execute([$username, password_hash($tempPass, PASSWORD_BCRYPT), $role]);
+
+                // Remember the temporary password so the admin can look it up in
+                // the user modal until the user sets their own password.
+                $pdo->prepare('UPDATE users SET temp_password = ? WHERE user_id = ?')
+                    ->execute([$tempPass, (int) $pdo->lastInsertId()]);
 
                 $newAccount = ['username' => $username, 'role' => $role, 'password' => $tempPass];
                 log_activity('CREATE', 'USERS', "Created account '{$username}' (" . ucfirst($role) . ')');
@@ -73,8 +81,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (strlen($temp) < 8) {
                 $error = 'The temporary password must be at least 8 characters long.';
             } else {
-                $pdo->prepare('UPDATE users SET password = ?, must_change_password = 1 WHERE user_id = ?')
-                    ->execute([password_hash($temp, PASSWORD_BCRYPT), $targetId]);
+                $pdo->prepare('UPDATE users SET password = ?, must_change_password = 1, temp_password = ? WHERE user_id = ?')
+                    ->execute([password_hash($temp, PASSWORD_BCRYPT), $temp, $targetId]);
                 log_activity('UPDATE', 'USERS', "Reset password for {$target['username']}", [
                     log_change('Password', '(hidden)', 'Reset to a new temporary password'),
                     log_change('Must change password on next login', 'No', 'Yes'),
@@ -101,7 +109,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $users = $pdo->query(
-    "SELECT user_id, username, nickname, email, role, is_active, last_login, profile_picture, created_at
+    "SELECT user_id, username, nickname, email, role, is_active, last_login, profile_picture, created_at,
+            must_change_password, temp_password
      FROM users
      ORDER BY FIELD(role, 'admin', 'manager', 'staff', 'viewer'), username ASC"
 )->fetchAll();
@@ -239,6 +248,9 @@ require_once __DIR__ . '/../includes/header.php';
                                  data-online="<?= (int) $u['is_active'] === 1 ? '1' : '0' ?>"
                                  data-last="<?= $u['last_login'] ? e(date('M j, Y g:i A', strtotime($u['last_login']))) : '' ?>"
                                  data-created="<?= e(date('M j, Y', strtotime($u['created_at']))) ?>"
+                                 data-temp="<?= e((string) ($u['temp_password'] ?? '')) ?>"
+                                 data-mustchange="<?= (int) ($u['must_change_password'] ?? 0) === 1 ? '1' : '0' ?>"
+                                 data-avatar="<?= e((string) ($u['profile_picture'] ?? '')) ?>"
                                  data-protected="<?= ($u['username'] === $_SESSION['username'] || $u['role'] === 'admin') ? '1' : '0' ?>">
                                 <div class="d-flex align-items-center gap-3">
                                     <?= avatar($u['profile_picture'] ?? null, (string) $u['username'], 'user-avatar user-avatar-lg') ?>
@@ -327,12 +339,27 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
             <div class="modal-body">
                 <div class="small mb-3">
-                    <div class="d-flex justify-content-between mb-1"><span class="text-muted">Email</span><span id="umEmail"></span></div>
-                    <div class="d-flex justify-content-between mb-1"><span class="text-muted">Role</span><span id="umRole" class="badge"></span></div>
-                    <div class="d-flex justify-content-between mb-1"><span class="text-muted">Status</span><span id="umStatus" class="badge"></span></div>
-                    <div class="d-flex justify-content-between mb-1"><span class="text-muted">Last active</span><span id="umLast"></span></div>
-                    <div class="d-flex justify-content-between"><span class="text-muted">Joined</span><span id="umJoined"></span></div>
+                    <div class="d-flex justify-content-between align-items-center mb-1"><span class="text-muted">Email</span><span id="umEmail"></span></div>
+                    <div class="d-flex justify-content-between align-items-center mb-1"><span class="text-muted">Nickname</span><span id="umNickname"></span></div>
+                    <div class="d-flex justify-content-between align-items-center mb-1"><span class="text-muted">Role</span><span id="umRole" class="badge"></span></div>
+                    <div class="d-flex justify-content-between align-items-center mb-1"><span class="text-muted">Status</span><span id="umStatus" class="badge"></span></div>
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="text-muted">Password</span>
+                        <span class="d-inline-flex align-items-center gap-2">
+                            <code id="umPassword" class="log-before d-none" style="text-decoration:none;"></code>
+                            <span id="umPasswordNote" class="text-muted small"></span>
+                            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" id="umPassToggle"
+                                    title="Show / hide the temporary password" aria-label="Show password">&#128065;</button>
+                        </span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-1"><span class="text-muted">Last active</span><span id="umLast"></span></div>
+                    <div class="d-flex justify-content-between align-items-center mb-1"><span class="text-muted">Joined</span><span id="umJoined"></span></div>
+                    <div class="d-flex justify-content-between align-items-center"><span class="text-muted">Account ID</span><span id="umUid"></span></div>
                 </div>
+
+                <a id="umActivityLink" href="#" class="btn btn-sm btn-outline-primary w-100 mb-3">
+                    &#128220; View this user's activity
+                </a>
 
                 <div id="umProtected" class="alert alert-info small d-none mb-0">
                     This account is protected (your own account or an admin)
@@ -388,13 +415,75 @@ require_once __DIR__ . '/../includes/header.php';
     if (!modalEl) return;
     var bsModal = null;
 
+    var activityBase = <?= json_encode(url('activity-log')) ?>;
+    var avatarBase   = <?= json_encode(url('uploads/avatars/')) ?>;
+
+    // ---- Password: hidden by default, revealed only when the eye is clicked ----
+    var passToggle = document.getElementById('umPassToggle');
+
+    function paintPassword(revealed) {
+        var secret = modalEl.dataset.secret || '';
+        var pwdEl  = document.getElementById('umPassword');
+        if (!secret) {
+            pwdEl.classList.add('d-none');
+            pwdEl.textContent = '';
+            return;
+        }
+        pwdEl.textContent = revealed ? secret : '\u2022'.repeat(Math.max(8, secret.length));
+        pwdEl.classList.remove('d-none');
+        passToggle.innerHTML = revealed ? '&#128584;' : '&#128065;';
+        passToggle.setAttribute('aria-label', revealed ? 'Hide password' : 'Show password');
+    }
+
+    if (passToggle) {
+        passToggle.addEventListener('click', function () {
+            modalEl.dataset.revealed = modalEl.dataset.revealed === '1' ? '0' : '1';
+            paintPassword(modalEl.dataset.revealed === '1');
+        });
+    }
+
+    // Always re-hide the password when the modal is closed
+    modalEl.addEventListener('hidden.bs.modal', function () {
+        modalEl.dataset.revealed = '0';
+        paintPassword(false);
+    });
+
     function openFor(card) {
         var d = card.dataset;
 
-        document.getElementById('umAvatar').textContent = (d.username || '?').charAt(0).toUpperCase();
+        var avatarEl = document.getElementById('umAvatar');
+        if (d.avatar) {
+            avatarEl.classList.add('avatar-photo');
+            avatarEl.innerHTML = '';
+            var img = document.createElement('img');
+            img.src = avatarBase + encodeURIComponent(d.avatar);
+            img.alt = '';
+            avatarEl.appendChild(img);
+        } else {
+            avatarEl.classList.remove('avatar-photo');
+            avatarEl.textContent = (d.username || '?').charAt(0).toUpperCase();
+        }
+
         document.getElementById('umName').textContent = d.nickname || d.username;
         document.getElementById('umHandle').textContent = '@' + d.username;
         document.getElementById('umEmail').textContent = d.email || 'Not set';
+        document.getElementById('umNickname').textContent = d.nickname || '\u2014';
+        document.getElementById('umUid').textContent = '#' + d.uid;
+
+        // Temporary password: masked by default, click the eye to reveal
+        modalEl.dataset.secret   = d.temp || '';
+        modalEl.dataset.revealed = '0';
+        var pwdNote = document.getElementById('umPasswordNote');
+        if (d.temp) {
+            pwdNote.textContent = d.mustchange === '1' ? '(temporary \u2022 click to show)' : '(click to show)';
+            passToggle.classList.remove('d-none');
+        } else {
+            pwdNote.textContent = 'Set by the user \u2014 not viewable';
+            passToggle.classList.add('d-none');
+        }
+        paintPassword(false);
+
+        document.getElementById('umActivityLink').href = activityBase + '?q=' + encodeURIComponent(d.username);
 
         var roleBadge = document.getElementById('umRole');
         roleBadge.textContent = d.role.charAt(0).toUpperCase() + d.role.slice(1);
