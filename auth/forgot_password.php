@@ -37,6 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'INSERT INTO password_resets (user_id, token_hash, expires_at)
                  VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 30 MINUTE))'
             )->execute([$user['user_id'], $tokenHash]);
+            log_activity('UPDATE', 'AUTH', 'Requested password reset for ' . $user['username']);
 
             $resetLink = 'http://' . $_SERVER['HTTP_HOST'] . url('reset-password') . '?token=' . $token;
 
@@ -105,4 +106,4 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 </div>
 
-<?php require_once __DIR__ . '/../includes/footer.php'; ?>
+<?php require_once __DIR__ . '/../includes/footer.php';

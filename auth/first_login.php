@@ -39,6 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             $pdo->prepare('UPDATE users SET email = ? WHERE user_id = ?')
                 ->execute([$email, $userId]);
+            log_activity('UPDATE', 'AUTH', 'Set personal email: ' . $email);
 
             // Still using a temporary password? Force the password change next
             if (!empty($_SESSION['must_change_password'])) {
@@ -109,4 +110,4 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 </div>
 
-<?php require_once __DIR__ . '/../includes/footer.php'; ?>
+<?php require_once __DIR__ . '/../includes/footer.php';

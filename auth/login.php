@@ -28,6 +28,8 @@ function complete_login(array $user): void
     $pdo->prepare('UPDATE users SET is_active = 1, last_login = NOW() WHERE user_id = ?')
         ->execute([$user['user_id']]);
 
+    log_activity('LOGIN', 'AUTH', 'Signed in');
+
     // First login: no personal email yet -> ask for it first
     if (empty($user['email'])) {
         redirect(url('first-login'));
@@ -123,4 +125,4 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 </div>
 
-<?php require_once __DIR__ . '/../includes/footer.php'; ?>
+<?php require_once __DIR__ . '/../includes/footer.php';
