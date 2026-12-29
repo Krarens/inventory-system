@@ -24,12 +24,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $canManage) {
             $error = 'Category name is required.';
         } else {
             if ($catId > 0) {
+                $oldStmt = $pdo->prepare('SELECT name, description, sort_order, is_active FROM categories WHERE category_id = ?');
+                $oldStmt->execute([$catId]);
+                $old = $oldStmt->fetch() ?: [];
+
                 $pdo->prepare('UPDATE categories SET name = ?, description = ?, sort_order = ?, is_active = ? WHERE category_id = ?')
                     ->execute([$name, $desc === '' ? null : $desc, $sort, $active, $catId]);
+
+                $changes = log_diff(
+                    [
+                        'name'        => $old['name'] ?? null,
+                        'description' => $old['description'] ?? null,
+                        'sort_order'  => $old['sort_order'] ?? null,
+                        'is_active'   => (int) ($old['is_active'] ?? 0) ? 'Yes' : 'No',
+                    ],
+                    [
+                        'name'        => $name,
+                        'description' => $desc,
+                        'sort_order'  => $sort,
+                        'is_active'   => $active ? 'Yes' : 'No',
+                    ],
+                    ['name' => 'Name', 'description' => 'Description', 'sort_order' => 'Sort order', 'is_active' => 'Active']
+                );
+                log_activity('UPDATE', 'CATEGORIES', 'Updated category: ' . $name, $changes);
                 flash_set('success', 'Category updated successfully.');
             } else {
                 $pdo->prepare('INSERT INTO categories (name, description, sort_order, is_active) VALUES (?, ?, ?, ?)')
                     ->execute([$name, $desc === '' ? null : $desc, $sort, $active]);
+                log_activity('CREATE', 'CATEGORIES', 'Created category: ' . $name);
                 flash_set('success', 'Category created successfully.');
             }
             redirect(url('categories'));
@@ -37,6 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $canManage) {
     } elseif ($action === 'delete') {
         $catId = (int) ($_POST['category_id'] ?? 0);
         $pdo->prepare('DELETE FROM categories WHERE category_id = ?')->execute([$catId]);
+        log_activity('DELETE', 'CATEGORIES', 'Deleted category #' . $catId);
         flash_set('success', 'Category deleted.');
         redirect(url('categories'));
     }

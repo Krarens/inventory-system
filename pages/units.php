@@ -31,12 +31,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $canManage) {
                 $error = 'That unit name already exists.';
             } else {
                 if ($unitId > 0) {
+                    $oldStmt = $pdo->prepare('SELECT name, symbol, is_decimal, is_active FROM item_units WHERE unit_id = ?');
+                    $oldStmt->execute([$unitId]);
+                    $old = $oldStmt->fetch() ?: [];
+
                     $pdo->prepare('UPDATE item_units SET name = ?, symbol = ?, is_decimal = ?, is_active = ? WHERE unit_id = ?')
                         ->execute([$name, $symbol === '' ? null : $symbol, $decimal, $active, $unitId]);
+
+                    $changes = log_diff(
+                        [
+                            'name'       => $old['name'] ?? null,
+                            'symbol'     => $old['symbol'] ?? null,
+                            'is_decimal' => (int) ($old['is_decimal'] ?? 0) ? 'Yes' : 'No',
+                            'is_active'  => (int) ($old['is_active'] ?? 0) ? 'Yes' : 'No',
+                        ],
+                        [
+                            'name'       => $name,
+                            'symbol'     => $symbol,
+                            'is_decimal' => $decimal ? 'Yes' : 'No',
+                            'is_active'  => $active ? 'Yes' : 'No',
+                        ],
+                        ['name' => 'Name', 'symbol' => 'Symbol', 'is_decimal' => 'Allows decimals', 'is_active' => 'Active']
+                    );
+                    log_activity('UPDATE', 'UNITS', 'Updated unit: ' . $name, $changes);
                     flash_set('success', 'Unit updated successfully.');
                 } else {
                     $pdo->prepare('INSERT INTO item_units (name, symbol, is_decimal, is_active) VALUES (?, ?, ?, ?)')
                         ->execute([$name, $symbol === '' ? null : $symbol, $decimal, $active]);
+                    log_activity('CREATE', 'UNITS', 'Created unit: ' . $name);
                     flash_set('success', 'Unit created successfully.');
                 }
                 redirect(url('units'));
@@ -46,6 +68,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $canManage) {
         $unitId = (int) ($_POST['unit_id'] ?? 0);
         try {
             $pdo->prepare('DELETE FROM item_units WHERE unit_id = ?')->execute([$unitId]);
+            log_activity('DELETE', 'UNITS', 'Deleted unit #' . $unitId);
             flash_set('success', 'Unit deleted.');
         } catch (PDOException $ex) {
             flash_set('danger', 'This unit is being used by one or more items and cannot be deleted.');
