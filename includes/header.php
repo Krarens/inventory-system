@@ -7,6 +7,7 @@ if (!defined('APP_URL')) {
     require_once __DIR__ . '/auth.php';
 }
 $user = is_logged_in() ? current_user() : null;
+// Fresh nickname / picture / email for the navbar pill
 $navProfile = null;
 if ($user) {
     $stmtNav = $pdo->prepare('SELECT nickname, profile_picture, email FROM users WHERE user_id = ?');
@@ -34,18 +35,22 @@ $appDisplayName = (string) setting('company_name', APP_NAME);
     </script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="<?= url('assets/css/style.css') ?>?v=<?= @filemtime(__DIR__ . '/../assets/css/style.css') ?: time() ?>">
+    <link rel="stylesheet" href="<?= url('assets/css/inventory.css') ?>?v=<?= @filemtime(__DIR__ . '/../assets/css/inventory.css') ?: time() ?>">
 </head>
 <body>
 <?php if ($user): ?>
 <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm">
     <div class="container-fluid px-2 px-sm-4 gap-1 gap-sm-2">
+        <!-- Hamburger menu button (mobile) -->
         <button class="navbar-toggler order-1" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
                 aria-controls="mainNav" aria-expanded="false" aria-label="Open menu">
             <span class="navbar-toggler-icon"></span>
         </button>
+        <!-- Brand (display only - navigation is via the Dashboard button / hamburger menu) -->
         <span class="navbar-brand fw-bold order-2 me-auto d-flex align-items-center gap-1">
             &#128230; <span class="brand-text"><?= e($appDisplayName) ?></span>
         </span>
+        <!-- Signed-in pill (always visible) -->
         <div class="dropdown order-3 order-lg-4">
             <button class="btn btn-outline-light dropdown-toggle d-flex align-items-center gap-2 py-1 px-2 signed-in-pill" data-bs-toggle="dropdown" data-bs-auto-close="outside">
                 <?= avatar($navProfile['profile_picture'] ?? null, (string) $user['username'], 'navbar-avatar') ?>
@@ -86,12 +91,14 @@ $appDisplayName = (string) setting('company_name', APP_NAME);
                 <li><a class="dropdown-item text-danger" href="<?= url('logout') ?>">&#128682; Logout</a></li>
             </ul>
         </div>
+        <!-- Collapsible navigation menu -->
         <div class="collapse navbar-collapse order-4 order-lg-3" id="mainNav">
             <ul class="navbar-nav ms-lg-auto mb-2 mb-lg-0">
                 <li class="nav-section d-lg-none">Main</li>
                 <li class="nav-item">
                     <a class="nav-link" href="<?= url('dashboard') ?>"><span class="nav-ico">&#127968;</span>Dashboard</a>
                 </li>
+                <!-- Desktop: Inventory dropdown -->
                 <li class="nav-item dropdown d-none d-lg-block">
                     <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                         <span class="nav-ico">&#128230;</span>Inventory
@@ -108,6 +115,7 @@ $appDisplayName = (string) setting('company_name', APP_NAME);
                         <li><a class="dropdown-item" href="<?= url('stock-history') ?>">&#128337; Stock History</a></li>
                     </ul>
                 </li>
+                <!-- Mobile: direct inventory links (same setup order as desktop) -->
                 <li class="nav-section d-lg-none">Inventory</li>
                 <li class="nav-item d-lg-none">
                     <a class="nav-link" href="<?= url('categories') ?>"><span class="nav-ico">&#128203;</span>Categories</a>
@@ -167,5 +175,52 @@ $appDisplayName = (string) setting('company_name', APP_NAME);
         </div>
     </div>
 </nav>
+<!-- Change Password modal (normal users change their password here via AJAX) -->
+<div class="modal fade" id="changePasswordModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-primary text-white">
+                <span class="fw-semibold">&#128274; Change Password</span>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="cpAlert" class="alert d-none" role="alert"></div>
+                <form id="cpForm" novalidate>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" for="cp_current">Current Password</label>
+                        <div class="input-group">
+                            <input type="password" class="form-control" id="cp_current" name="current_password" required>
+                            <button type="button" class="btn btn-outline-secondary pw-toggle" data-target="cp_current"
+                                    tabindex="-1" aria-label="Show password">&#128065;</button>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" for="cp_new">New Password</label>
+                        <div class="input-group">
+                            <input type="password" class="form-control" id="cp_new" name="new_password" minlength="8" required>
+                            <button type="button" class="btn btn-outline-secondary pw-toggle" data-target="cp_new"
+                                    tabindex="-1" aria-label="Show password">&#128065;</button>
+                        </div>
+                        <div class="form-text" id="cp_newHint">At least 8 characters.</div>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label fw-semibold" for="cp_confirm">Confirm New Password</label>
+                        <div class="input-group">
+                            <input type="password" class="form-control" id="cp_confirm" name="confirm_password" required>
+                            <button type="button" class="btn btn-outline-secondary pw-toggle" data-target="cp_confirm"
+                                    tabindex="-1" aria-label="Show password">&#128065;</button>
+                        </div>
+                        <div class="form-text" id="cp_confirmHint"></div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary flex-fill" id="cpSubmit">Update Password</button>
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+<?php require_once __DIR__ . '/header_scripts.php'; ?>
 <?php endif; ?>
 <main class="container py-4">
