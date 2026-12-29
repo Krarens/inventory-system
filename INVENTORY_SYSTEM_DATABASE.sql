@@ -1,4 +1,4 @@
--- ============================================================
+﻿-- ============================================================
 --  INVENTORY SYSTEM - DATABASE SETUP SCRIPT
 -- ============================================================
 --  Author      : Clarence Santiago
@@ -17,14 +17,15 @@
 --    3. Paste this entire file.
 --    4. Click "Go".
 --
---  TABLES (17):
+--  TABLES (19):
 --    Core       : users, categories, suppliers, item_units,
 --                 items, locations, inventory_balances,
 --                 inventory_transactions
 --    Purchasing : purchase_orders, purchase_order_lines,
 --                 goods_receipts, goods_receipt_lines
 --    Sales      : customers, sales_orders, sales_order_lines
---    Extras     : returns, password_resets
+--    Extras     : returns, password_resets, settings,
+--                 activity_logs
 --
 --  NOTES:
 --    - All tables use InnoDB with utf8mb4 encoding.
@@ -33,8 +34,6 @@
 --      (tracks who created/approved POs and adjustments)
 --    - users.is_active: online status - 1 = online (currently
 --      logged in), 0 = offline
---    - users.must_change_password: 1 = must change password on
---      next login (temporary password)
 -- ============================================================
 
 CREATE DATABASE IF NOT EXISTS inventory_system
@@ -103,7 +102,6 @@ CREATE TABLE item_units (
     is_active BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
-
 -- ------------------------------------------------------------
 -- Table: items
 -- Main product / inventory items (quantity comes from inventory_balances)
@@ -196,7 +194,6 @@ CREATE TABLE customers (
     is_active BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
-
 -- ------------------------------------------------------------
 -- Table: sales_orders
 -- Sales orders / invoices header
@@ -270,7 +267,6 @@ CREATE TABLE purchase_order_lines (
     FOREIGN KEY (po_id) REFERENCES purchase_orders(po_id) ON DELETE CASCADE,
     FOREIGN KEY (item_id) REFERENCES items(item_id) ON DELETE RESTRICT
 );
-
 -- ------------------------------------------------------------
 -- Table: goods_receipts
 -- Goods receipts (what actually arrived against a PO)
@@ -341,6 +337,48 @@ CREATE TABLE password_resets (
     INDEX idx_token_hash (token_hash),
     INDEX idx_user (user_id)
 );
+
+-- ------------------------------------------------------------
+-- Table: settings
+-- System-wide settings (company name, currency, tax, etc.)
+-- ------------------------------------------------------------
+CREATE TABLE settings (
+    setting_key VARCHAR(50) PRIMARY KEY,
+    setting_value VARCHAR(255) NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+-- ------------------------------------------------------------
+-- Table: activity_logs
+-- Audit trail: who did what (logins, edits, deletes, ...)
+-- ------------------------------------------------------------
+CREATE TABLE activity_logs (
+    log_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NULL,
+    username VARCHAR(50) NULL,
+    action VARCHAR(20) NOT NULL,
+    module VARCHAR(30) NOT NULL,
+    description VARCHAR(255) NULL,
+    changes_json TEXT NULL, -- before/after values as JSON (what exactly changed)
+    ip_address VARCHAR(45) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE SET NULL,
+    INDEX idx_logs_date (created_at),
+    INDEX idx_logs_module (module)
+);
+-- Already installed? The app adds the changes_json column automatically the
+-- first time it writes a log entry (equivalent to running the statement below).
+-- ALTER TABLE activity_logs ADD COLUMN changes_json TEXT NULL AFTER description;
+
+-- ============================================================
+-- DEFAULT SYSTEM SETTINGS
+-- ============================================================
+INSERT INTO settings (setting_key, setting_value) VALUES
+    ('company_name', 'Inventory System'),
+    ('currency_symbol', '₱'),
+    ('currency_code', 'PHP'),
+    ('low_stock_threshold', '5'),
+    ('default_tax_rate', '0');
 
 -- ============================================================
 -- DEFAULT ADMIN ACCOUNT (created automatically - no coding needed)
