@@ -97,6 +97,7 @@ $appDisplayName = (string) setting('company_name', APP_NAME);
         <!-- Collapsible navigation menu -->
         <div class="collapse navbar-collapse order-4 order-lg-3" id="mainNav">
             <ul class="navbar-nav ms-lg-auto mb-2 mb-lg-0">
+                <li class="nav-section d-lg-none">Main</li>
                 <li class="nav-item">
                     <a class="nav-link" href="<?= url('dashboard') ?>"><span class="nav-ico">&#127968;</span>Dashboard</a>
                 </li>
@@ -118,6 +119,7 @@ $appDisplayName = (string) setting('company_name', APP_NAME);
                 </li>
 
                 <!-- Mobile: direct inventory links (same setup order as desktop) -->
+                <li class="nav-section d-lg-none">Inventory</li>
                 <li class="nav-item d-lg-none">
                     <a class="nav-link" href="<?= url('categories') ?>"><span class="nav-ico">&#128203;</span>Categories</a>
                 </li>
@@ -138,6 +140,7 @@ $appDisplayName = (string) setting('company_name', APP_NAME);
                 </li>
 
                 <?php if ((string) $user['role'] === 'admin'): ?>
+                <li class="nav-section d-lg-none">Administration</li>
                 <li class="nav-item">
                     <a class="nav-link" href="<?= url('users') ?>"><span class="nav-ico">&#128101;</span>Manage Users</a>
                 </li>
@@ -148,6 +151,7 @@ $appDisplayName = (string) setting('company_name', APP_NAME);
                     <a class="nav-link" href="<?= url('activity-log') ?>"><span class="nav-ico">&#128220;</span>Activity Log</a>
                 </li>
                 <?php endif; ?>
+                <li class="nav-section d-lg-none">Account</li>
                 <li class="nav-item d-lg-none">
                     <a class="nav-link" href="<?= url('profile') ?>"><span class="nav-ico">&#128100;</span>Profile</a>
                 </li>
