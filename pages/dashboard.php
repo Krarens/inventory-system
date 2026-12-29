@@ -120,7 +120,7 @@ require_once __DIR__ . '/../includes/header.php';
                             </div>
                             <div class="small text-muted text-truncate"><?= e($u['email'] ?? 'No email set') ?></div>
                             <div class="small text-muted">
-                                Last active: <?= $u['last_login'] ? e(date('M j, Y g:i:s A', strtotime($u['last_login']))) : '&mdash;' ?>
+                                Last active: <span class="last-active"><?= $u['last_login'] ? e(date('M j, g:i:s A', strtotime($u['last_login']))) : '&mdash;' ?></span>
                             </div>
                         </div>
                         <div class="text-end flex-shrink-0">
@@ -228,7 +228,7 @@ require_once __DIR__ . '/../includes/header.php';
                         '<span class="fw-semibold text-truncate">' + esc(u.nickname || u.username) + '</span>' + you +
                     '</div>' +
                     '<div class="small text-muted text-truncate">' + esc(u.email || 'No email set') + '</div>' +
-                    '<div class="small text-muted">Last active: ' + lastActive + '</div>' +
+                    '<div class="small text-muted">Last active: <span class="last-active">' + lastActive + '</span></div>' +
                 '</div>' +
                 '<div class="text-end flex-shrink-0">' + statusBadge +
                     '<div class="mt-1"><span class="badge bg-' + roleCls + '">' + esc(roleLabel) + '</span></div>' +

@@ -8,7 +8,7 @@ A simple, user-friendly inventory management system built with **PHP (PDO)** and
 - 👥 **User management (admin)** — create Manager/Staff/Viewer accounts with temporary passwords, change roles, reset passwords, force logout, delete accounts
 - 📊 **Dashboard** — welcome hero, live clock, stats cards, real-time user status (auto-refreshes every 5 seconds via JSON API)
 - 🗂 **Master data** — Categories, Units, Locations, Suppliers, Customers, and Items (with search & filters)
-- 🎭 **Role hierarchy** — Admin > Manager > Staff > Viewer (Admin/Manager can manage data; Staff/Viewer are view-only)
+- 🎭 **Role hierarchy** — Admin &gt; Manager &gt; Staff &gt; Viewer (Admin/Manager can manage data; Staff/Viewer are view-only)
 - 📱 **Responsive UI** — mobile-first layout with sticky navbar, hamburger menu, and card views
 
 ## 🧰 Tech Stack
