@@ -166,7 +166,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <label class="form-label fw-semibold" for="company_name">Company / System Name</label>
                     <input type="text" class="form-control" id="company_name" name="company_name" maxlength="100"
                            value="<?= e($_POST['company_name'] ?? $s['company_name']) ?>" required>
-                    <div class="form-text">Shown in the navbar and the browser title.</div>
+                    <div class="form-text">Shown on the login page, in the navbar and in the browser title.</div>
                 </div>
                 <div class="mb-3">
                     <label class="form-label fw-semibold" for="currency_code">Currency</label>

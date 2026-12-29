@@ -48,18 +48,33 @@ function complete_login(array $user): void
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $username = trim($_POST['username'] ?? '');
-    $password = $_POST['password'] ?? '';
+    $identifier = trim($_POST['username'] ?? '');
+    $password   = $_POST['password'] ?? '';
 
-    if ($username === '' || $password === '') {
-        $error = 'Please enter both your username and password.';
+    if ($identifier === '' || $password === '') {
+        $error = 'Please enter both your username/nickname and password.';
     } else {
-        $stmt = $pdo->prepare('SELECT * FROM users WHERE username = ? LIMIT 1');
-        $stmt->execute([$username]);
-        $user = $stmt->fetch();
+        // Sign in with either the username OR the nickname.
+        // Nicknames are not unique, so every matching account is checked
+        // against the password and the first successful match wins.
+        $stmt = $pdo->prepare(
+            "SELECT * FROM users
+             WHERE username = ? OR (nickname IS NOT NULL AND nickname <> '' AND nickname = ?)
+             ORDER BY user_id ASC LIMIT 20"
+        );
+        $stmt->execute([$identifier, $identifier]);
+        $candidates = $stmt->fetchAll();
 
-        if (!$user || !password_verify($password, $user['password'])) {
-            $error = 'Invalid username or password. Please try again.';
+        $user = null;
+        foreach ($candidates as $candidate) {
+            if (password_verify($password, $candidate['password'])) {
+                $user = $candidate;
+                break;
+            }
+        }
+
+        if (!$user) {
+            $error = 'Invalid username, nickname or password. Please try again.';
         } elseif ((int) $user['is_active'] === 1) {
             // Account is currently marked as ONLINE.
             // Allow login only when the previous session is stale (browser closed / crashed).
@@ -90,7 +105,7 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="card-body p-3 p-sm-4">
                 <div class="text-center mb-4">
                     <div class="fs-1">&#128230;</div>
-                    <h1 class="h4 mb-1"><?= e(APP_NAME) ?></h1>
+                    <h1 class="h4 mb-1"><?= e((string) setting('company_name', APP_NAME)) ?></h1>
                     <p class="text-muted small mb-0">Please sign in to continue</p>
                 </div>
 
@@ -102,9 +117,11 @@ require_once __DIR__ . '/../includes/header.php';
 
                 <form method="post" action="" novalidate>
                     <div class="mb-3">
-                        <label class="form-label" for="username">Username</label>
+                        <label class="form-label" for="username">Username or Nickname</label>
                         <input type="text" class="form-control" id="username" name="username"
-                               value="<?= e($_POST['username'] ?? '') ?>" required autofocus>
+                               value="<?= e($_POST['username'] ?? '') ?>"
+                               placeholder="e.g. Admin or Krarens" required autofocus>
+                        <div class="form-text">You can sign in with your username or your nickname.</div>
                     </div>
                     <div class="mb-4">
                         <label class="form-label" for="password">Password</label>
