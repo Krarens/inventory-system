@@ -40,6 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 )->execute([$username, password_hash($tempPass, PASSWORD_BCRYPT), $role]);
 
                 $newAccount = ['username' => $username, 'role' => $role, 'password' => $tempPass];
+                log_activity('CREATE', 'USERS', "Created account '{$username}' (" . ucfirst($role) . ')');
             }
         }
     } elseif (in_array($action, ['change_role', 'reset_password', 'force_logout', 'delete_user'], true)) {
@@ -61,6 +62,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $error = 'Please choose a valid role.';
             } else {
                 $pdo->prepare('UPDATE users SET role = ? WHERE user_id = ?')->execute([$newRole, $targetId]);
+                log_activity('UPDATE', 'USERS', "Changed role of {$target['username']}: " . ucfirst((string) $target['role']) . ' → ' . ucfirst($newRole), [
+                    log_change('Role', ucfirst((string) $target['role']), ucfirst($newRole)),
+                ]);
                 flash_set('success', $target['username'] . ' is now a ' . ucfirst($newRole) . '.');
                 redirect(url('users'));
             }
@@ -71,15 +75,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 $pdo->prepare('UPDATE users SET password = ?, must_change_password = 1 WHERE user_id = ?')
                     ->execute([password_hash($temp, PASSWORD_BCRYPT), $targetId]);
+                log_activity('UPDATE', 'USERS', "Reset password for {$target['username']}", [
+                    log_change('Password', '(hidden)', 'Reset to a new temporary password'),
+                    log_change('Must change password on next login', 'No', 'Yes'),
+                ]);
                 flash_set('success', 'Password for ' . $target['username'] . ' was reset. Temporary password: ' . $temp . ' - they must change it on next login.');
                 redirect(url('users'));
             }
         } elseif ($action === 'force_logout') {
             $pdo->prepare('UPDATE users SET is_active = 0 WHERE user_id = ?')->execute([$targetId]);
+            log_activity('UPDATE', 'USERS', "Forced logout of {$target['username']}", [
+                log_change('Account status', 'Active', 'Signed out (deactivated)'),
+            ]);
             flash_set('success', $target['username'] . ' has been signed out.');
             redirect(url('users'));
         } elseif ($action === 'delete_user') {
             $pdo->prepare('DELETE FROM users WHERE user_id = ?')->execute([$targetId]);
+            log_activity('DELETE', 'USERS', "Deleted account {$target['username']}", [
+                log_change('Account', $target['username'] . ' (' . ucfirst((string) $target['role']) . ')', '(deleted)'),
+            ]);
             flash_set('success', 'Account ' . $target['username'] . ' has been deleted.');
             redirect(url('users'));
         }
