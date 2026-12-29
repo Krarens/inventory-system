@@ -38,15 +38,48 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $canManage) {
                 $active,
             ];
             if ($custId > 0) {
+                $oldStmt = $pdo->prepare('SELECT name, email, phone, tax_id, credit_limit, is_active FROM customers WHERE customer_id = ?');
+                $oldStmt->execute([$custId]);
+                $old = $oldStmt->fetch() ?: [];
+
                 $vals[] = $custId;
                 $pdo->prepare(
                     'UPDATE customers SET name=?, email=?, phone=?, tax_id=?, credit_limit=?, is_active=? WHERE customer_id=?'
                 )->execute($vals);
+
+                $changes = log_diff(
+                    [
+                        'name'         => $old['name'] ?? null,
+                        'email'        => $old['email'] ?? null,
+                        'phone'        => $old['phone'] ?? null,
+                        'tax_id'       => $old['tax_id'] ?? null,
+                        'credit_limit' => $old['credit_limit'] ?? null,
+                        'is_active'    => (int) ($old['is_active'] ?? 0) ? 'Yes' : 'No',
+                    ],
+                    [
+                        'name'         => $name,
+                        'email'        => $email,
+                        'phone'        => $phone,
+                        'tax_id'       => $taxId,
+                        'credit_limit' => $credit,
+                        'is_active'    => $active ? 'Yes' : 'No',
+                    ],
+                    [
+                        'name'         => 'Name',
+                        'email'        => 'Email',
+                        'phone'        => 'Phone',
+                        'tax_id'       => 'Tax ID',
+                        'credit_limit' => 'Credit limit',
+                        'is_active'    => 'Active',
+                    ]
+                );
+                log_activity('UPDATE', 'CUSTOMERS', 'Updated customer: ' . $name, $changes);
                 flash_set('success', 'Customer updated successfully.');
             } else {
                 $pdo->prepare(
                     'INSERT INTO customers (name, email, phone, tax_id, credit_limit, is_active) VALUES (?,?,?,?,?,?)'
                 )->execute($vals);
+                log_activity('CREATE', 'CUSTOMERS', 'Created customer: ' . $name);
                 flash_set('success', 'Customer created successfully.');
             }
             redirect(url('customers'));
@@ -55,6 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $canManage) {
         $custId = (int) ($_POST['customer_id'] ?? 0);
         try {
             $pdo->prepare('DELETE FROM customers WHERE customer_id = ?')->execute([$custId]);
+            log_activity('DELETE', 'CUSTOMERS', 'Deleted customer #' . $custId);
             flash_set('success', 'Customer deleted.');
         } catch (PDOException $ex) {
             flash_set('danger', 'This customer is used by sales orders and cannot be deleted.');

@@ -33,12 +33,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $canManage) {
                 $error = 'That location name already exists.';
             } else {
                 if ($locId > 0) {
+                    $oldStmt = $pdo->prepare('SELECT name, code, type, is_active FROM locations WHERE location_id = ?');
+                    $oldStmt->execute([$locId]);
+                    $old = $oldStmt->fetch() ?: [];
+
                     $pdo->prepare('UPDATE locations SET name = ?, code = ?, type = ?, is_active = ? WHERE location_id = ?')
                         ->execute([$name, $code === '' ? null : $code, $type, $active, $locId]);
+
+                    $changes = log_diff(
+                        [
+                            'name'      => $old['name'] ?? null,
+                            'code'      => $old['code'] ?? null,
+                            'type'      => $old['type'] ?? null,
+                            'is_active' => (int) ($old['is_active'] ?? 0) ? 'Yes' : 'No',
+                        ],
+                        [
+                            'name'      => $name,
+                            'code'      => $code,
+                            'type'      => $type,
+                            'is_active' => $active ? 'Yes' : 'No',
+                        ],
+                        ['name' => 'Name', 'code' => 'Code', 'type' => 'Type', 'is_active' => 'Active']
+                    );
+                    log_activity('UPDATE', 'LOCATIONS', 'Updated location: ' . $name, $changes);
                     flash_set('success', 'Location updated successfully.');
                 } else {
                     $pdo->prepare('INSERT INTO locations (name, code, type, is_active) VALUES (?, ?, ?, ?)')
                         ->execute([$name, $code === '' ? null : $code, $type, $active]);
+                    log_activity('CREATE', 'LOCATIONS', 'Created location: ' . $name);
                     flash_set('success', 'Location created successfully.');
                 }
                 redirect(url('locations'));
@@ -48,6 +70,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $canManage) {
         $locId = (int) ($_POST['location_id'] ?? 0);
         try {
             $pdo->prepare('DELETE FROM locations WHERE location_id = ?')->execute([$locId]);
+            log_activity('DELETE', 'LOCATIONS', 'Deleted location #' . $locId);
             flash_set('success', 'Location deleted.');
         } catch (PDOException $ex) {
             flash_set('danger', 'This location is in use and cannot be deleted.');
