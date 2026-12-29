@@ -42,15 +42,54 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $canManage) {
                 $active,
             ];
             if ($supId > 0) {
+                $oldStmt = $pdo->prepare('SELECT name, contact_person, phone, email, address, website, rating, is_active FROM suppliers WHERE supplier_id = ?');
+                $oldStmt->execute([$supId]);
+                $old = $oldStmt->fetch() ?: [];
+
                 $vals[] = $supId;
                 $pdo->prepare(
                     'UPDATE suppliers SET name=?, contact_person=?, phone=?, email=?, address=?, website=?, rating=?, is_active=? WHERE supplier_id=?'
                 )->execute($vals);
+
+                $changes = log_diff(
+                    [
+                        'name'           => $old['name'] ?? null,
+                        'contact_person' => $old['contact_person'] ?? null,
+                        'phone'          => $old['phone'] ?? null,
+                        'email'          => $old['email'] ?? null,
+                        'address'        => $old['address'] ?? null,
+                        'website'        => $old['website'] ?? null,
+                        'rating'         => $old['rating'] ?? null,
+                        'is_active'      => (int) ($old['is_active'] ?? 0) ? 'Yes' : 'No',
+                    ],
+                    [
+                        'name'           => $name,
+                        'contact_person' => $contact,
+                        'phone'          => $phone,
+                        'email'          => $email,
+                        'address'        => $address,
+                        'website'        => $website,
+                        'rating'         => $rating,
+                        'is_active'      => $active ? 'Yes' : 'No',
+                    ],
+                    [
+                        'name'           => 'Name',
+                        'contact_person' => 'Contact person',
+                        'phone'          => 'Phone',
+                        'email'          => 'Email',
+                        'address'        => 'Address',
+                        'website'        => 'Website',
+                        'rating'         => 'Rating',
+                        'is_active'      => 'Active',
+                    ]
+                );
+                log_activity('UPDATE', 'SUPPLIERS', 'Updated supplier: ' . $name, $changes);
                 flash_set('success', 'Supplier updated successfully.');
             } else {
                 $pdo->prepare(
                     'INSERT INTO suppliers (name, contact_person, phone, email, address, website, rating, is_active) VALUES (?,?,?,?,?,?,?,?)'
                 )->execute($vals);
+                log_activity('CREATE', 'SUPPLIERS', 'Created supplier: ' . $name);
                 flash_set('success', 'Supplier created successfully.');
             }
             redirect(url('suppliers'));
@@ -59,6 +98,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $canManage) {
         $supId = (int) ($_POST['supplier_id'] ?? 0);
         try {
             $pdo->prepare('DELETE FROM suppliers WHERE supplier_id = ?')->execute([$supId]);
+            log_activity('DELETE', 'SUPPLIERS', 'Deleted supplier #' . $supId);
             flash_set('success', 'Supplier deleted.');
         } catch (PDOException $ex) {
             flash_set('danger', 'This supplier is used by purchase orders and cannot be deleted.');
