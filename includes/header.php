@@ -115,6 +115,8 @@ $appDisplayName = (string) setting('company_name', APP_NAME);
                         <li><a class="dropdown-item" href="<?= url('customers') ?>">&#128101; Customers</a></li>
                         <li><hr class="dropdown-divider"></li>
                         <li><a class="dropdown-item" href="<?= url('items') ?>">&#128230; Items</a></li>
+                        <li><a class="dropdown-item" href="<?= url('stock') ?>">&#128202; Stock on Hand</a></li>
+                        <li><a class="dropdown-item" href="<?= url('stock-history') ?>">&#128337; Stock History</a></li>
                     </ul>
                 </li>
 
@@ -137,6 +139,12 @@ $appDisplayName = (string) setting('company_name', APP_NAME);
                 </li>
                 <li class="nav-item d-lg-none">
                     <a class="nav-link" href="<?= url('items') ?>"><span class="nav-ico">&#128230;</span>Items</a>
+                </li>
+                <li class="nav-item d-lg-none">
+                    <a class="nav-link" href="<?= url('stock') ?>"><span class="nav-ico">&#128202;</span>Stock on Hand</a>
+                </li>
+                <li class="nav-item d-lg-none">
+                    <a class="nav-link" href="<?= url('stock-history') ?>"><span class="nav-ico">&#128337;</span>Stock History</a>
                 </li>
 
                 <?php if ((string) $user['role'] === 'admin'): ?>
@@ -173,193 +181,3 @@ $appDisplayName = (string) setting('company_name', APP_NAME);
         </div>
     </div>
 </nav>
-
-<!-- Change Password modal (normal users change their password here via AJAX) -->
-<div class="modal fade" id="changePasswordModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow">
-            <div class="modal-header bg-primary text-white">
-                <span class="fw-semibold">&#128274; Change Password</span>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <div id="cpAlert" class="alert d-none" role="alert"></div>
-                <form id="cpForm" novalidate>
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold" for="cp_current">Current Password</label>
-                        <div class="input-group">
-                            <input type="password" class="form-control" id="cp_current" name="current_password" required>
-                            <button type="button" class="btn btn-outline-secondary pw-toggle" data-target="cp_current"
-                                    tabindex="-1" aria-label="Show password">&#128065;</button>
-                        </div>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold" for="cp_new">New Password</label>
-                        <div class="input-group">
-                            <input type="password" class="form-control" id="cp_new" name="new_password" minlength="8" required>
-                            <button type="button" class="btn btn-outline-secondary pw-toggle" data-target="cp_new"
-                                    tabindex="-1" aria-label="Show password">&#128065;</button>
-                        </div>
-                        <div class="form-text" id="cp_newHint">At least 8 characters.</div>
-                    </div>
-                    <div class="mb-4">
-                        <label class="form-label fw-semibold" for="cp_confirm">Confirm New Password</label>
-                        <div class="input-group">
-                            <input type="password" class="form-control" id="cp_confirm" name="confirm_password" required>
-                            <button type="button" class="btn btn-outline-secondary pw-toggle" data-target="cp_confirm"
-                                    tabindex="-1" aria-label="Show password">&#128065;</button>
-                        </div>
-                        <div class="form-text" id="cp_confirmHint"></div>
-                    </div>
-                    <div class="d-flex gap-2">
-                        <button type="submit" class="btn btn-primary flex-fill" id="cpSubmit">Update Password</button>
-                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
-
-<script>
-(function () {
-    var sw  = document.getElementById('darkModeSwitch');
-    var mob = document.getElementById('darkModeSwitchMobile');
-
-    function isDark() {
-        return document.documentElement.getAttribute('data-bs-theme') === 'dark';
-    }
-
-    function setTheme(dark) {
-        if (dark) {
-            document.documentElement.setAttribute('data-bs-theme', 'dark');
-        } else {
-            document.documentElement.removeAttribute('data-bs-theme');
-        }
-        try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch (e) {}
-        if (sw) sw.checked = dark;
-        if (mob) mob.lastChild.textContent = dark ? 'Light Mode' : 'Dark Mode';
-    }
-
-    if (sw) {
-        sw.checked = isDark();
-        sw.addEventListener('change', function () { setTheme(sw.checked); });
-    }
-    if (mob) {
-        mob.lastChild.textContent = isDark() ? 'Light Mode' : 'Dark Mode';
-        mob.addEventListener('click', function (e) {
-            e.preventDefault();
-            setTheme(!isDark());
-        });
-    }
-})();
-</script>
-<script>
-(function () {
-    // ---- Change Password modal (AJAX submit, no page reload) ----
-    var modalEl = document.getElementById('changePasswordModal');
-    if (!modalEl) return;
-
-    var form    = document.getElementById('cpForm');
-    var alertEl = document.getElementById('cpAlert');
-    var submit  = document.getElementById('cpSubmit');
-
-    function showAlert(type, msg) {
-        alertEl.className = 'alert alert-' + type;
-        alertEl.textContent = msg;
-        alertEl.classList.remove('d-none');
-    }
-    function hideAlert() {
-        alertEl.classList.add('d-none');
-    }
-
-    // Eye toggles (modal only)
-    modalEl.querySelectorAll('.pw-toggle').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            var input = document.getElementById(btn.dataset.target);
-            if (!input) return;
-            var show = input.type === 'password';
-            input.type = show ? 'text' : 'password';
-            btn.innerHTML = show ? '&#128584;' : '&#128065;';
-            input.focus();
-        });
-    });
-
-    // Live hints
-    var newPass     = document.getElementById('cp_new');
-    var confirmPass = document.getElementById('cp_confirm');
-    var newHint     = document.getElementById('cp_newHint');
-    var confirmHint = document.getElementById('cp_confirmHint');
-
-    function updateHints() {
-        if (newPass.value.length >= 8) {
-            newHint.textContent = '\u2713 At least 8 characters';
-            newHint.className = 'form-text text-success';
-        } else {
-            newHint.textContent = 'At least 8 characters.';
-            newHint.className = 'form-text';
-        }
-        if (confirmPass.value === '') {
-            confirmHint.textContent = '';
-            confirmHint.className = 'form-text';
-        } else if (confirmPass.value === newPass.value) {
-            confirmHint.textContent = '\u2713 Passwords match';
-            confirmHint.className = 'form-text text-success';
-        } else {
-            confirmHint.textContent = '\u2717 Passwords do not match';
-            confirmHint.className = 'form-text text-danger';
-        }
-    }
-    newPass.addEventListener('input', updateHints);
-    confirmPass.addEventListener('input', updateHints);
-
-    // Reset the modal when it closes
-    modalEl.addEventListener('hidden.bs.modal', function () {
-        form.reset();
-        hideAlert();
-        updateHints();
-        modalEl.querySelectorAll('.pw-toggle').forEach(function (btn) {
-            var input = document.getElementById(btn.dataset.target);
-            if (input) input.type = 'password';
-            btn.innerHTML = '&#128065;';
-        });
-    });
-
-    // AJAX submit
-    form.addEventListener('submit', function (e) {
-        e.preventDefault();
-        hideAlert();
-        submit.disabled = true;
-
-        var data = new FormData(form);
-        data.append('ajax', '1');
-
-        fetch(<?= json_encode(url('change-password')) ?>, {
-            method: 'POST',
-            body: data,
-            credentials: 'same-origin',
-            headers: { 'X-Requested-With': 'XMLHttpRequest' }
-        })
-        .then(function (r) { return r.json(); })
-        .then(function (res) {
-            if (res.ok) {
-                showAlert('success', res.message || 'Your password has been changed successfully!');
-                form.reset();
-                updateHints();
-                setTimeout(function () {
-                    var m = bootstrap.Modal.getInstance(modalEl);
-                    if (m) m.hide();
-                }, 1400);
-            } else {
-                showAlert('danger', res.error || 'Something went wrong. Please try again.');
-            }
-        })
-        .catch(function () {
-            showAlert('danger', 'Request failed. Please try again.');
-        })
-        .then(function () { submit.disabled = false; });
-    });
-})();
-</script>
-<?php endif; ?>
-<main class="container py-4">
