@@ -51,6 +51,7 @@ CREATE TABLE users (
     email VARCHAR(100) NULL UNIQUE, -- NULL until the admin sets it on first login
     profile_picture VARCHAR(255) NULL, -- filename inside /uploads/avatars
     password VARCHAR(255) NOT NULL,
+    temp_password VARCHAR(100) NULL, -- temporary password shown to the admin until the user sets their own
     role ENUM('admin', 'manager', 'staff', 'viewer') NOT NULL DEFAULT 'staff',
     is_active BOOLEAN DEFAULT FALSE, -- 1 = online (currently logged in), 0 = offline
     must_change_password BOOLEAN DEFAULT FALSE, -- 1 = must change password on next login (temporary password)
