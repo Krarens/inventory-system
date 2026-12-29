@@ -45,15 +45,71 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $canManage) {
                     $reorder, $maxStk, $cost, $sale, $active,
                 ];
                 if ($itemId > 0) {
+                    $oldStmt = $pdo->prepare(
+                        'SELECT sku, name, description, category_id, supplier_id, unit_id, reorder_point, maximum_stock, cost_price, sale_price, is_active
+                         FROM items WHERE item_id = ?'
+                    );
+                    $oldStmt->execute([$itemId]);
+                    $old = $oldStmt->fetch() ?: [];
+
+                    // Lookup tables so the log shows names instead of raw IDs
+                    $catNames = $pdo->query('SELECT category_id, name FROM categories')->fetchAll(PDO::FETCH_KEY_PAIR);
+                    $supNames = $pdo->query('SELECT supplier_id, name FROM suppliers')->fetchAll(PDO::FETCH_KEY_PAIR);
+                    $unitNames = $pdo->query('SELECT unit_id, name FROM item_units')->fetchAll(PDO::FETCH_KEY_PAIR);
+
                     $vals[] = $itemId;
                     $pdo->prepare(
                         'UPDATE items SET sku=?, name=?, description=?, category_id=?, supplier_id=?, unit_id=?, reorder_point=?, maximum_stock=?, cost_price=?, sale_price=?, is_active=? WHERE item_id=?'
                     )->execute($vals);
+
+                    $changes = log_diff(
+                        [
+                            'sku'           => $old['sku'] ?? null,
+                            'name'          => $old['name'] ?? null,
+                            'description'   => $old['description'] ?? null,
+                            'category_id'   => $catNames[$old['category_id'] ?? 0] ?? null,
+                            'supplier_id'   => $supNames[$old['supplier_id'] ?? 0] ?? null,
+                            'unit_id'       => $unitNames[$old['unit_id'] ?? 0] ?? null,
+                            'reorder_point' => $old['reorder_point'] ?? null,
+                            'maximum_stock' => $old['maximum_stock'] ?? null,
+                            'cost_price'    => $old['cost_price'] ?? null,
+                            'sale_price'    => $old['sale_price'] ?? null,
+                            'is_active'     => (int) ($old['is_active'] ?? 0) ? 'Yes' : 'No',
+                        ],
+                        [
+                            'sku'           => $sku,
+                            'name'          => $name,
+                            'description'   => $desc,
+                            'category_id'   => $catId ? ($catNames[$catId] ?? '#' . $catId) : '',
+                            'supplier_id'   => $supId ? ($supNames[$supId] ?? '#' . $supId) : '',
+                            'unit_id'       => $unitNames[$unitId] ?? '#' . $unitId,
+                            'reorder_point' => $reorder,
+                            'maximum_stock' => $maxStk,
+                            'cost_price'    => $cost,
+                            'sale_price'    => $sale,
+                            'is_active'     => $active ? 'Yes' : 'No',
+                        ],
+                        [
+                            'sku'           => 'SKU',
+                            'name'          => 'Name',
+                            'description'   => 'Description',
+                            'category_id'   => 'Category',
+                            'supplier_id'   => 'Supplier',
+                            'unit_id'       => 'Unit',
+                            'reorder_point' => 'Reorder point',
+                            'maximum_stock' => 'Maximum stock',
+                            'cost_price'    => 'Cost price',
+                            'sale_price'    => 'Sale price',
+                            'is_active'     => 'Active',
+                        ]
+                    );
+                    log_activity('UPDATE', 'ITEMS', 'Updated item: ' . $sku . ' - ' . $name, $changes);
                     flash_set('success', 'Item updated successfully.');
                 } else {
                     $pdo->prepare(
                         'INSERT INTO items (sku, name, description, category_id, supplier_id, unit_id, reorder_point, maximum_stock, cost_price, sale_price, is_active) VALUES (?,?,?,?,?,?,?,?,?,?,?)'
                     )->execute($vals);
+                    log_activity('CREATE', 'ITEMS', 'Created item: ' . $sku . ' - ' . $name);
                     flash_set('success', 'Item created successfully.');
                 }
                 redirect(url('items'));
@@ -63,6 +119,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $canManage) {
         $itemId = (int) ($_POST['item_id'] ?? 0);
         try {
             $pdo->prepare('DELETE FROM items WHERE item_id = ?')->execute([$itemId]);
+            log_activity('DELETE', 'ITEMS', 'Deleted item #' . $itemId);
             flash_set('success', 'Item deleted.');
         } catch (PDOException $ex) {
             flash_set('danger', 'This item is used by transactions or documents and cannot be deleted.');
@@ -285,8 +342,8 @@ require_once __DIR__ . '/../includes/header.php';
                             </td>
                             <td><?= e($it['category_name'] ?? '&mdash;') ?></td>
                             <td><?= e($it['unit_name']) ?><?= $it['unit_symbol'] ? ' <span class="text-muted small">(' . e($it['unit_symbol']) . ')</span>' : '' ?></td>
-                            <td class="text-end">&#8369;<?= number_format((float) $it['cost_price'], 2) ?></td>
-                            <td class="text-end">&#8369;<?= number_format((float) $it['sale_price'], 2) ?></td>
+                            <td class="text-end"><?= e((string) setting('currency_symbol', '₱')) ?><?= number_format((float) $it['cost_price'], 2) ?></td>
+                            <td class="text-end"><?= e((string) setting('currency_symbol', '₱')) ?><?= number_format((float) $it['sale_price'], 2) ?></td>
                             <td>
                                 <?php if ((int) $it['is_active'] === 1): ?>
                                     <span class="badge bg-success">Active</span>
